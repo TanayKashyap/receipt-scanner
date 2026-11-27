@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   Pencil, 
   Calendar, 
@@ -16,13 +16,52 @@ export default function CorrectionLoop({
   onSave, 
   isSaving 
 }) {
-  const [store, setStore] = useState(extractedData?.Store || "");
-  const [date, setDate] = useState(extractedData?.Date || new Date().toISOString().split("T")[0]);
-  const [amount, setAmount] = useState(
-    extractedData?.Amount !== undefined && extractedData.Amount !== null 
-      ? String(extractedData.Amount) 
-      : ""
-  );
+  const getInitialStore = (data) => {
+    if (!data) return "";
+    const val = data.Store ?? data.store ?? data.merchant ?? data.vendor ?? data.business ?? "";
+    const s = String(val).trim();
+    if (s.toLowerCase() === "none" || s.toLowerCase() === "null") return "";
+    return s;
+  };
+
+  const getInitialDate = (data) => {
+    if (!data) return new Date().toISOString().split("T")[0];
+    const val = data.Date ?? data.date ?? data.transaction_date ?? data.receipt_date ?? "";
+    const d = String(val).trim();
+    if (!d || d.toLowerCase() === "none" || d.toLowerCase() === "null") {
+      return new Date().toISOString().split("T")[0];
+    }
+    return d;
+  };
+
+  const getInitialAmount = (data) => {
+    if (!data) return "";
+    const val = data.Amount ?? data.amount ?? data.total ?? data.Total ?? data.grand_total;
+    if (val !== undefined && val !== null && val !== "") {
+      const num = parseFloat(String(val).replace(/[^0-9.-]/g, ""));
+      if (!isNaN(num) && num > 0) {
+        return num.toFixed(2);
+      }
+    }
+    return "";
+  };
+
+  const [store, setStore] = useState(() => getInitialStore(extractedData));
+  const [date, setDate] = useState(() => getInitialDate(extractedData));
+  const [amount, setAmount] = useState(() => getInitialAmount(extractedData));
+
+  // Synchronize state whenever extractedData changes or arrives
+  useEffect(() => {
+    if (extractedData) {
+      const newStore = getInitialStore(extractedData);
+      const newDate = getInitialDate(extractedData);
+      const newAmount = getInitialAmount(extractedData);
+
+      if (newStore) setStore(newStore);
+      if (newDate) setDate(newDate);
+      if (newAmount) setAmount(newAmount);
+    }
+  }, [extractedData]);
 
   // Zoom & Rotate state for image viewer
   const [zoom, setZoom] = useState(1);

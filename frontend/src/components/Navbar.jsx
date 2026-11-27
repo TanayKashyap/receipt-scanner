@@ -18,7 +18,7 @@ export default function Navbar({ view = "dashboard", onBack }) {
           <span>Dashboard</span>
         </button>
 
-        <h1 className="navy-header-title">Scan & Verify</h1>
+        <h1 className="navy-header-title">{view === "verify" ? "Scan & Verify" : "Scan Receipt"}</h1>
 
         {/* Spacer for symmetrical centering */}
         <div style={{ width: 68 }} />

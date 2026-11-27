@@ -6,16 +6,26 @@ export default function CameraScanner({ onCapture, isProcessing }) {
   const [streamActive, setStreamActive] = useState(false);
   const [facingMode, setFacingMode] = useState("environment");
   const [cameraError, setCameraError] = useState(null);
+  const [capturedPreview, setCapturedPreview] = useState(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
-    startCamera();
+    if (!isProcessing) {
+      startCamera();
+    }
     return () => {
       stopCamera();
     };
   }, [facingMode]);
+
+  useEffect(() => {
+    if (!isProcessing) {
+      setCapturedPreview(null);
+      startCamera();
+    }
+  }, [isProcessing]);
 
   const startCamera = async () => {
     setCameraError(null);
@@ -63,7 +73,7 @@ export default function CameraScanner({ onCapture, isProcessing }) {
   };
 
   const capturePhoto = async () => {
-    if (!videoRef.current || !canvasRef.current) return;
+    if (!videoRef.current || !canvasRef.current || isProcessing) return;
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -75,6 +85,7 @@ export default function CameraScanner({ onCapture, isProcessing }) {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const base64Image = canvas.toDataURL("image/jpeg", 0.9);
+    setCapturedPreview(base64Image);
     stopCamera();
 
     try {
@@ -88,10 +99,13 @@ export default function CameraScanner({ onCapture, isProcessing }) {
 
   const handleFileUpload = (e) => {
     const file = e.target.files && e.target.files[0];
-    if (!file) return;
+    if (!file || isProcessing) return;
+    // Clear value so the same file can be re-selected if needed
+    e.target.value = "";
 
     const reader = new FileReader();
     reader.onload = async () => {
+      setCapturedPreview(reader.result);
       stopCamera();
       try {
         const compressed = await compressReceiptImage(reader.result, 1600, 0.85);
@@ -109,17 +123,26 @@ export default function CameraScanner({ onCapture, isProcessing }) {
       <div className="scanner-viewfinder">
         <canvas ref={canvasRef} style={{ display: "none" }} />
 
-        {/* Live Camera View */}
-        <video 
-          ref={videoRef} 
-          playsInline 
-          muted 
-          className="scanner-video"
-          style={{ display: streamActive ? "block" : "none" }}
-        />
+        {/* Live Video Feed or Captured Preview Image */}
+        {capturedPreview ? (
+          <img 
+            src={capturedPreview} 
+            alt="Scanned Receipt Preview" 
+            className="scanner-video"
+            style={{ objectFit: "contain", background: "#0a1626" }}
+          />
+        ) : (
+          <video 
+            ref={videoRef} 
+            playsInline 
+            muted 
+            className="scanner-video"
+            style={{ display: streamActive ? "block" : "none" }}
+          />
+        )}
 
-        {/* Framing corners */}
-        {streamActive && !isProcessing && (
+        {/* Framing Corners (visible when live camera is scanning) */}
+        {streamActive && !isProcessing && !capturedPreview && (
           <div className="verify-reticle" style={{ top: "8%", bottom: "8%", left: "10%", right: "10%" }}>
             <span className="verify-corner verify-corner-tl" />
             <span className="verify-corner verify-corner-tr" />
@@ -128,32 +151,22 @@ export default function CameraScanner({ onCapture, isProcessing }) {
           </div>
         )}
 
-        {/* Processing State */}
+        {/* Analyzing Receipt Overlay with Scan Beam */}
         {isProcessing && (
-          <div style={{ 
-            position: "absolute", 
-            inset: 0, 
-            background: "rgba(15, 39, 68, 0.88)", 
-            display: "flex", 
-            flexDirection: "column", 
-            alignItems: "center", 
-            justifyContent: "center",
-            gap: "12px",
-            color: "#ffffff",
-            zIndex: 10
-          }}>
-            <Sparkles size={36} className="animate-spin" color="#137333" />
-            <div style={{ fontWeight: 700, fontSize: "1.1rem" }}>
+          <div className="scanner-analyzing-overlay">
+            <div className="scanner-scan-beam" />
+            <Sparkles size={40} className="animate-spin" color="#137333" />
+            <div style={{ fontWeight: 700, fontSize: "1.15rem", letterSpacing: "0.01em" }}>
               Analyzing Receipt (CAD)...
             </div>
-            <div style={{ fontSize: "0.85rem", opacity: 0.8 }}>
+            <div style={{ fontSize: "0.85rem", opacity: 0.85 }}>
               Extracting Store, Date & CAD Amount
             </div>
           </div>
         )}
 
-        {/* Fallback View if Camera Denied */}
-        {!streamActive && !isProcessing && (
+        {/* Fallback View if Camera Denied / Not Active */}
+        {!streamActive && !isProcessing && !capturedPreview && (
           <div style={{ padding: "24px", textAlign: "center", color: "#ffffff", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
             <Camera size={36} color="rgba(255,255,255,0.7)" />
             <div style={{ fontWeight: 600 }}>Ready to Scan Receipt</div>

@@ -16,22 +16,40 @@ export async function checkBackendHealth() {
 }
 
 export async function extractReceiptOCR(imageBase64, mimeType = "image/jpeg") {
-  const res = await fetch(`${API_BASE_URL}/api/ocr/extract-base64`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      image_base64: imageBase64,
-      mime_type: mimeType
-    })
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    const message = formatErrorMessage(errData, `OCR Extraction failed (${res.status})`);
-    throw new Error(message);
+  const candidateUrls = [API_BASE_URL];
+  // If API_BASE_URL is remote and we are on localhost, also allow falling back to localhost:8000
+  if (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+    if (API_BASE_URL !== "http://localhost:8000" && !candidateUrls.includes("http://localhost:8000")) {
+      candidateUrls.push("http://localhost:8000");
+    }
   }
 
-  return await res.json();
+  let lastError = null;
+  for (const baseUrl of candidateUrls) {
+    try {
+      const res = await fetch(`${baseUrl}/api/ocr/extract-base64`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_base64: imageBase64,
+          mime_type: mimeType
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const message = formatErrorMessage(errData, `OCR Extraction failed (${res.status})`);
+        throw new Error(message);
+      }
+
+      return await res.json();
+    } catch (err) {
+      lastError = err;
+      console.warn(`OCR attempt at ${baseUrl} failed:`, err.message);
+    }
+  }
+
+  throw lastError || new Error("Failed to extract receipt OCR.");
 }
 
 function formatErrorMessage(errData, fallback) {

@@ -101,6 +101,8 @@ export default function ExportModal({
               <div>📊 <strong>Entries to Export:</strong> {receipts.length} receipts</div>
               <div>🇨🇦 <strong>Currency:</strong> Canadian Dollars (CAD)</div>
               <div>🏬 <strong>Unique Stores:</strong> {new Set(receipts.map(r => r.Store)).size} stores</div>
+              <div>📅 <strong>Sorting:</strong> Chronological by date under each store</div>
+              <div>➕ <strong>Calculations:</strong> Store totals & overall total formulas</div>
               <div>📁 <strong>Destination:</strong> Google Drive &gt; <code>Receipt_Scanner_App/</code></div>
             </div>
 

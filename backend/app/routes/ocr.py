@@ -1,4 +1,5 @@
 import base64
+import asyncio
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from app.models import ReceiptExtractionResult, OCRExtractBase64Request
 from app.services.ocr_service import extract_receipt_data
@@ -16,7 +17,7 @@ async def extract_from_file(file: UploadFile = File(...)):
         if len(contents) == 0:
             raise HTTPException(status_code=400, detail="Empty file uploaded.")
         
-        result = extract_receipt_data(contents, mime_type=file.content_type)
+        result = await asyncio.to_thread(extract_receipt_data, contents, mime_type=file.content_type)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -34,7 +35,7 @@ async def extract_from_base64(payload: OCRExtractBase64Request):
         if len(image_bytes) == 0:
             raise HTTPException(status_code=400, detail="Decoded image is empty.")
             
-        result = extract_receipt_data(image_bytes, mime_type=payload.mime_type or "image/jpeg")
+        result = await asyncio.to_thread(extract_receipt_data, image_bytes, mime_type=payload.mime_type or "image/jpeg")
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

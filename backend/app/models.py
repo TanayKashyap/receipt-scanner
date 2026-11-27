@@ -5,6 +5,7 @@ class ReceiptExtractionResult(BaseModel):
     Store: str = Field(..., description="Name of the store or merchant")
     Date: str = Field(..., description="Date of transaction in YYYY-MM-DD format")
     Amount: float = Field(..., description="Total purchase amount as a decimal float")
+    Raw_Date: Optional[str] = Field(default=None, description="Raw date string extracted directly from receipt")
     is_mock: bool = Field(default=False, description="Flag indicating if returned via demo/mock fallback")
     raw_response: Optional[str] = Field(default=None, description="Raw model output for debugging")
 

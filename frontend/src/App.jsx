@@ -76,25 +76,41 @@ export default function App() {
 
   // Step 2 & 3: Camera Capture -> Gemini OCR Extraction
   const handlePhotoCapture = async (base64Image, mimeType) => {
-    setCapturedImage(base64Image);
-    setCapturedMimeType(mimeType);
     setIsProcessingOCR(true);
-    setActiveView("verify");
+    // User stays on the scan page with the viewfinder analyzing overlay
 
     try {
-      addToast("Analyzing receipt with Gemini Flash AI...", "info");
+      addToast("Analyzing receipt with AI...", "info");
       const ocrResult = await extractReceiptOCR(base64Image, mimeType);
+      
+      // Validate that extraction returned readable receipt details
+      const rawStore = (ocrResult?.Store || ocrResult?.store || "").trim();
+      const isStoreValid = rawStore && 
+        rawStore.toLowerCase() !== "unknown store" && 
+        rawStore.toLowerCase() !== "none" &&
+        rawStore.toLowerCase() !== "null";
+        
+      const rawAmount = ocrResult?.Amount ?? ocrResult?.amount ?? ocrResult?.total;
+      const parsedAmount = parseFloat(String(rawAmount).replace(/[^0-9.-]/g, ""));
+      const isAmountValid = !isNaN(parsedAmount) && parsedAmount > 0;
+
+      // If the AI could not detect the store and could not detect an amount:
+      if (!isStoreValid && !isAmountValid) {
+        throw new Error("Could not detect receipt text clearly. Please make sure the receipt is in focus and well lit.");
+      }
+
+      // Extraction succeeded: populate details and ONLY then open confirmation screen
+      setCapturedImage(base64Image);
+      setCapturedMimeType(mimeType);
       setExtractedData(ocrResult);
+      setActiveView("verify");
       addToast("Receipt details extracted!", "success");
     } catch (err) {
       console.error("OCR Error:", err);
-      addToast(`OCR extraction failed: ${err.message}. You can enter details manually.`, "error");
-      setExtractedData({
-        Store: "",
-        Date: new Date().toISOString().split("T")[0],
-        Amount: 0.0,
-        is_mock: false
-      });
+      // Stay on the scan view and prompt user to scan again
+      addToast(`Extraction unsuccessful: ${err.message}. Please scan again.`, "error");
+      setCapturedImage(null);
+      setExtractedData(null);
     } finally {
       setIsProcessingOCR(false);
     }
@@ -152,7 +168,7 @@ export default function App() {
   };
 
   const handleReturnToDashboard = () => {
-    if (capturedImage && !window.confirm("Discard current receipt scan?")) return;
+    if (activeView === "verify" && !window.confirm("Discard current receipt scan?")) return;
     setCapturedImage(null);
     setExtractedData(null);
     setIsProcessingOCR(false);
@@ -222,13 +238,13 @@ export default function App() {
 
       {/* Top Navbar matching mockup header */}
       <Navbar 
-        view={activeView === "dashboard" ? "dashboard" : (capturedImage ? "verify" : "scan")}
+        view={activeView === "dashboard" ? "dashboard" : (activeView === "verify" ? "verify" : "scan")}
         onBack={handleReturnToDashboard}
       />
 
       <div className="app-content">
         {/* VIEW 1: Dashboard (Left Screen Mockup) */}
-        {activeView === "dashboard" && !capturedImage && (
+        {activeView === "dashboard" && (
           <>
             {/* Drive Connected Status Badge */}
             <div className="drive-status-row">
@@ -273,7 +289,12 @@ export default function App() {
             <div className="bottom-scan-bar">
               <button 
                 className="scan-main-btn" 
-                onClick={() => setActiveView("scan")}
+                onClick={() => {
+                  setCapturedImage(null);
+                  setExtractedData(null);
+                  setIsProcessingOCR(false);
+                  setActiveView("scan");
+                }}
               >
                 <Camera size={20} />
                 <span>Scan Receipt</span>
@@ -283,7 +304,7 @@ export default function App() {
         )}
 
         {/* VIEW 2: Camera Scanner (Live camera or file upload) */}
-        {activeView === "scan" && !extractedData && (
+        {activeView === "scan" && (
           <CameraScanner 
             onCapture={handlePhotoCapture}
             isProcessing={isProcessingOCR}
@@ -291,7 +312,7 @@ export default function App() {
         )}
 
         {/* VIEW 3: Scan & Verify (Right Screen Mockup) */}
-        {capturedImage && (
+        {activeView === "verify" && capturedImage && (
           <CorrectionLoop 
             receiptImage={capturedImage}
             extractedData={extractedData}

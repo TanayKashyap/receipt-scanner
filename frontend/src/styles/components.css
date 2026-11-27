@@ -558,6 +558,39 @@
   object-fit: cover;
 }
 
+.scanner-analyzing-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 39, 68, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #ffffff;
+  z-index: 10;
+  overflow: hidden;
+}
+
+.scanner-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #137333, #34a853, #137333, transparent);
+  box-shadow: 0 0 15px 3px rgba(52, 168, 83, 0.8);
+  animation: scanSweep 2s ease-in-out infinite alternate;
+}
+
+@keyframes scanSweep {
+  0% {
+    top: 5%;
+  }
+  100% {
+    top: 95%;
+  }
+}
+
 .scanner-controls {
   display: flex;
   align-items: center;
